@@ -1,0 +1,31 @@
+{
+  "name": "qrclip",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "artwork": "node scripts/artwork.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/package.mjs",
+    "preview": "vite preview",
+    "test": "npm run build && playwright test --project=chromium --project=webkit",
+    "test:firefox": "npm run build && playwright test --project=firefox"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "jsqr": "1.4.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.11.1",
+    "@playwright/test": "1.66.0",
+    "@resvg/resvg-js": "2.6.2",
+    "fflate": "0.8.2",
+    "qrcode": "1.5.4",
+    "typescript": "5.9.3",
+    "vite": "8.4.0"
+  }
+}

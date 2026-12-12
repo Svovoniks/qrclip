@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "QRclip - QR Code Scanner",
+  "short_name": "QRclip",
+  "description": "Scan a QR code with your camera or from an image and copy the text.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#f7f8fc",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

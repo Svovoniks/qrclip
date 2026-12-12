@@ -1,0 +1,162 @@
+name: Release QRclip
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qrclip-release
+  cancel-in-progress: false
+
+jobs:
+  web:
+    name: Test scanner and build web app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check release version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$version" = "$(node -p "require('./desktop/package.json').version")"
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            test "$GITHUB_REF" = "refs/tags/v$version"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium webkit
+      - run: npm test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qrclip-web
+          path: |
+            release/QRclip.html
+            release/QRclip-web.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop:
+    name: Build ${{ matrix.name }}
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac-arm64
+            runner: macos-15
+            targets: --mac dmg --arm64
+          - name: mac-x64
+            runner: macos-15
+            targets: --mac dmg --x64
+          - name: windows-x64
+            runner: windows-2025
+            targets: --win nsis --x64
+          - name: linux-x64
+            runner: ubuntu-24.04
+            targets: --linux AppImage deb --x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: qrclip-web
+          path: release
+      - run: npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+      - name: Package the tested scanner
+        run: npm run package --prefix desktop -- ${{ matrix.targets }}
+      - name: Verify the Mac disk image and app signature
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil verify desktop/out/*.dmg
+          codesign --verify --deep --strict desktop/out/mac*/QRclip.app
+      - name: Verify the Debian package and test the desktop camera and clipboard
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb --info desktop/out/*.deb
+          npm ci --no-audit --no-fund
+          xvfb-run -a node tests/desktop-smoke.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qrclip-${{ matrix.name }}
+          path: |
+            desktop/out/*.dmg
+            desktop/out/*.exe
+            desktop/out/*.AppImage
+            desktop/out/*.deb
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub release
+    needs: [web, desktop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: qrclip-*
+          merge-multiple: true
+          path: packages
+      - name: Check files and publish
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.web.outputs.version }}
+        run: |
+          files=(
+            "QRclip-$VERSION-mac-arm64.dmg"
+            "QRclip-$VERSION-mac-x64.dmg"
+            "QRclip-$VERSION-win-x64.exe"
+            "QRclip-$VERSION-linux-x86_64.AppImage"
+            "QRclip-$VERSION-linux-amd64.deb"
+            QRclip-web.zip
+            QRclip.html
+          )
+          for asset in "${files[@]}"; do test -s "$asset"; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          Scan a QR code with your camera or choose an image. Review the decoded text and select **Copy text**. QRclip works offline and keeps no scan history.
+
+          | Platform | File | Installation |
+          | --- | --- | --- |
+          | macOS on Apple silicon | mac-arm64.dmg | Open the disk image and drag QRclip into Applications. |
+          | macOS on Intel | mac-x64.dmg | Open the disk image and drag QRclip into Applications. |
+          | Windows x64 | win-x64.exe | Run the setup wizard. |
+          | Debian or Ubuntu x64 | linux-amd64.deb | Open the package with your software installer. |
+          | Other Linux x64 | linux-x86_64.AppImage | Mark the file as executable and open it. |
+          | Portable web app | QRclip.html | Download and open in a browser. |
+          | Installable web app | QRclip-web.zip | Extract to an HTTPS static host. |
+
+          The Mac builds use ad hoc signatures without Apple notarization. Windows builds have no publisher signature. Your operating system may warn you or block installation. The portable HTML file is an alternative. SHA256SUMS.txt lists the checksums for all downloads.
+          NOTES
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            test -z "$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$VERSION")"
+          fi
+          gh release create "v$VERSION" "${files[@]}" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "QRclip $VERSION" --notes-file notes.md

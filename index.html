@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f7f8fc" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="description" content="Scan QR codes from your camera or an image and copy the result. QRclip works entirely on your device." />
+    <meta name="apple-mobile-web-app-title" content="QRclip" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" type="image/svg+xml" href="./qrclip.svg" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>QRclip · QR code scanner</title>
+    <script>
+      try {
+        const preference = localStorage.getItem('qrclip-theme')
+        if (preference === 'dark' || preference === 'light') document.documentElement.dataset.theme = preference
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+      <symbol id="i-camera" viewBox="0 0 24 24">
+        <path d="M5 6.5h2.1l1.5-2.2a1.7 1.7 0 0 1 1.4-.8h4a1.7 1.7 0 0 1 1.4.8l1.5 2.2H19a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3Z"/>
+        <circle cx="12" cy="13" r="4"/>
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3.5"/>
+        <circle cx="8.5" cy="8.5" r="1.6"/>
+        <path d="m21 15-4.1-4.1a2 2 0 0 0-2.8 0L4.7 20.3"/>
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 2c2.4 1.8 5.3 2.9 8.3 3.5v5.1c0 5.1-3 9-8.3 11.4-5.3-2.4-8.3-6.3-8.3-11.4V5.5C6.7 4.9 9.6 3.8 12 2Z"/>
+        <path d="m8.6 11.8 2.3 2.3 4.7-4.7"/>
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M20.9 14.2A9.1 9.1 0 0 1 9.8 3.1a9.1 9.1 0 1 0 11.1 11.1Z"/>
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41m0-14.14-1.41 1.41M6.34 17.66l-1.41 1.41"/>
+      </symbol>
+      <symbol id="i-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.4c-1.1.7-1.5 1-1.5 2"/><path d="M12 16.9h.01" stroke-width="2.6"/>
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="i-switch" viewBox="0 0 24 24">
+        <path d="M20 6v5h-5m-11 7v-5h5m11-2a8.1 8.1 0 0 0-14.7-3.6M4 13a8.1 8.1 0 0 0 14.7 3.6"/>
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15.5 5.2A2.5 2.5 0 0 0 13 3H5.5A2.5 2.5 0 0 0 3 5.5V13a2.5 2.5 0 0 0 2.2 2.5"/>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+      <symbol id="i-scan" viewBox="0 0 24 24">
+        <path d="M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2m-8 0H6a3 3 0 0 1-3-3v-2M3 12h18"/>
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5m0 4h.01" stroke-width="2.2"/>
+      </symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24">
+        <path d="M11 1.5a1 1 0 0 1 2 0C14.3 8 16 9.7 22.5 11a1 1 0 0 1 0 2C16 14.3 14.3 16 13 22.5a1 1 0 0 1-2 0C9.7 16 8 14.3 1.5 13a1 1 0 0 1 0-2C8 9.7 9.7 8 11 1.5Z" fill="currentColor" stroke="none"/>
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <div class="brand"><img src="./qrclip.svg" width="38" height="38" alt="" />QRclip</div>
+      <div class="tools">
+        <button id="help" class="quiet" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#i-help"/></svg><span>How to use</span>
+        </button>
+        <span class="divider" aria-hidden="true"></span>
+        <button id="theme" class="quiet square" aria-label="Switch to dark mode">
+          <svg aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <div class="scanner">
+        <section id="card" class="card" aria-labelledby="heading" data-mode="idle">
+          <button id="dismiss" class="quiet square" aria-label="Back to scanner" title="Back to scanner" hidden>
+            <svg aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+          <div class="viewer">
+            <div class="art" aria-hidden="true">
+              <svg class="star star-one"><use href="#i-spark"/></svg>
+              <svg class="star star-two"><use href="#i-spark"/></svg>
+              <svg class="star star-three"><use href="#i-spark"/></svg>
+              <svg class="star star-four"><use href="#i-spark"/></svg>
+              <div class="paper">
+                <img src="./src/example.svg" alt="" draggable="false" />
+              </div>
+            </div>
+            <video id="video" muted playsinline aria-label="Camera preview" aria-hidden="true"></video>
+            <div class="target" aria-hidden="true">
+              <i></i><i></i><i></i><i></i>
+              <span class="beam"></span>
+            </div>
+            <div id="live" hidden>
+              <span class="badge"><span></span>Live</span>
+              <button id="switch-camera" class="square" aria-label="Switch camera" title="Switch camera" hidden>
+                <svg aria-hidden="true"><use href="#i-switch"/></svg>
+              </button>
+            </div>
+            <div class="symbol" aria-hidden="true">
+              <span class="spinner"></span>
+              <svg class="error-icon"><use href="#i-alert"/></svg>
+              <svg class="ok-icon"><use href="#i-check"/></svg>
+            </div>
+          </div>
+
+          <div class="body">
+            <div class="copy">
+              <h1 id="heading" tabindex="-1">Scan a QR code</h1>
+              <p id="description">Copy the text or link inside.</p>
+            </div>
+            <div id="result" hidden>
+              <pre id="payload" tabindex="0" dir="auto" aria-label="Scanned text"></pre>
+              <p id="manual" hidden>Text selected. Use your device’s Copy command.</p>
+            </div>
+            <div id="sources" class="actions">
+              <button id="camera" class="primary">
+                <svg aria-hidden="true"><use href="#i-camera"/></svg><span>Start camera</span>
+              </button>
+              <button id="choose" class="secondary">
+                <svg aria-hidden="true"><use href="#i-image"/></svg>Choose image
+              </button>
+              <input id="file" type="file" accept="image/*" hidden />
+              <p class="hint">Drop an image here or paste with <span><kbd id="modifier">Ctrl</kbd><kbd>V</kbd></span></p>
+            </div>
+            <button id="cancel" class="secondary" hidden>
+              <svg aria-hidden="true"><use href="#i-close"/></svg><span>Cancel</span>
+            </button>
+            <div id="result-actions" class="actions" hidden>
+              <button id="copy" class="primary">
+                <svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span>
+              </button>
+              <button id="again" class="secondary">
+                <svg aria-hidden="true"><use href="#i-scan"/></svg>Scan again
+              </button>
+            </div>
+          </div>
+
+          <div id="drop" hidden>
+            <svg aria-hidden="true"><use href="#i-image"/></svg>Drop image to scan
+          </div>
+        </section>
+        <p class="privacy"><svg aria-hidden="true"><use href="#i-shield"/></svg>Scans stay on your device</p>
+        <p class="sr-only" role="status" id="status"></p>
+        <noscript>Turn on JavaScript to scan QR codes.</noscript>
+      </div>
+    </main>
+
+    <dialog id="guide" aria-labelledby="guide-title">
+      <div class="guide-head">
+        <h2 id="guide-title">How to use QRclip</h2>
+        <button id="close" class="quiet square" aria-label="Close" autofocus>
+          <svg aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <ol>
+        <li><b>Start your camera</b><p>Allow camera access, then hold the QR code inside the frame. The camera stops when a code is found.</p></li>
+        <li><b>Or choose an image</b><p>Select a photo or screenshot. On a computer, you can also drop or paste an image into the scanner.</p></li>
+        <li><b>Review and copy</b><p>Check the result, then tap Copy text. Links never open automatically.</p></li>
+      </ol>
+      <p class="note">Images and text stay on this device. QRclip keeps no scan history.</p>
+      <p class="install" id="install">To install, use your browser’s Install app option or Share → Add to Home Screen on iPhone and iPad.</p>
+    </dialog>
+  </body>
+</html>
